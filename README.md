@@ -1,8 +1,9 @@
-# 🌀 Искажатель картинок / Image Distorter
+# 🌀 limb0: Искажатель картинок / Image Distorter
 
 [Русский](#русский) · [English](#english)
 
-**Live / Открыть:** https://claude.ai/artifact/F2UtuQBvRKVkzP89vH3gMt
+**Demo / Демо:** https://dtvminecraaft.github.io/limb0/  
+**Repo / Репозиторий:** https://github.com/Dtvminecraaft/limb0
 
 ---
 
@@ -23,13 +24,14 @@
 
 ### Искажатели (тумблеры)
 
-Тумблеры независимы. Включённые искажатели применяются по цепочке: **буквы → плавное → морф**, и каждый следующий работает с результатом предыдущего. Если выключить все, показывается оригинал.
+Тумблеры независимы. Включённые искажатели применяются по цепочке: **буквы → плавное → морф → пикселизация**, и каждый следующий работает с результатом предыдущего. «Искажение цвета» накладывается в самом конце. Если выключить все, показывается оригинал.
 
 | Тумблер | Что делает | Подходит для |
 |---|---|---|
 | **Нейро-буквы** | Находит тёмные элементы (буквы, знаки) и портит каждый отдельно: зеркалит, переворачивает, растягивает, подменяет другой буквой, обрезает, двоит. Края остаются чёткими. | Знаки, надписи, схемы |
 | **Плавное искажение** | Плавная деформация полем смещения с локальными завихрениями; буквы и линии «плывут» и сливаются. | Любые изображения |
 | **Морф фигур** | Сдвигает палитру цветов, раздувает фигуры, вставляет жёсткие прямоугольные сдвиги со ступеньками, размазывает детали дугой, смещает содержимое с растянутыми краями. | Флаги, логотипы, плоская графика |
+| **Пикселизация** | Превращает результат в крупные квадраты одного цвета (мозаика). Размер квадратов задаёт ползунок «Размер пикселей». | Любые изображения, ретро-вид |
 
 ### Ползунки
 
@@ -41,6 +43,8 @@
 | **Зерно** | Меняет рисунок искажения. Одно и то же зерно даёт один и тот же результат. |
 | **Порог текста** | Какие тёмные пиксели считать буквами (режим «Нейро-буквы»). Подвигайте, если буквы находятся плохо. |
 | **Сдвиг цветов** | Насколько сильно меняется палитра (режим «Морф фигур»). |
+| **Размер пикселей** | Размер квадратов мозаики в пикселях (режим «Пикселизация»). |
+| **Искажение цвета** | Работает поверх любого результата, даже если все тумблеры выключены: поворачивает оттенок, меняет насыщенность и яркость каналов, смещает красный и синий каналы (цветная «кайма»). 0 % = цвета как есть. |
 
 Кнопки: **«Случайное зерно»**, **«Анимация 0 → 100 %»** (плавно растит силу), **«Пример»**.
 
@@ -88,13 +92,14 @@ If the download button is missing, right-click the image (on a phone: long-press
 
 ### Distorters (toggles)
 
-The toggles are independent. Enabled distorters run as a chain: **letters → smooth → morph**, each one working on the previous result. With all of them off, you see the original.
+The toggles are independent. Enabled distorters run as a chain: **letters → smooth → morph → pixelation**, each one working on the previous result. Color distortion is applied last. With all of them off, you see the original.
 
 | Toggle | What it does | Good for |
 |---|---|---|
 | **Neural letters** | Finds dark elements (letters, symbols) and mangles each one separately: mirror, flip, stretch, swap with another glyph, truncate, duplicate. Edges stay crisp. | Signs, captions, diagrams |
 | **Smooth warp** | Smooth displacement-field deformation with local swirls; letters and lines flow and merge. | Any image |
 | **Shape morph** | Shifts the color palette, bloats shapes, inserts hard rectangular shifts with stair-step edges, smears details along an arc, offsets content with stretched edges. | Flags, logos, flat graphics |
+| **Pixelation** | Turns the result into large single-color squares (mosaic). The square size is set by the Pixel size slider. | Any image, retro look |
 
 ### Sliders
 
@@ -106,6 +111,8 @@ The toggles are independent. Enabled distorters run as a chain: **letters → sm
 | **Seed** | Changes the distortion pattern. The same seed always gives the same result. |
 | **Text threshold** | Which dark pixels count as letters (Neural letters). Adjust it if letters are not detected well. |
 | **Color shift** | How strongly the palette changes (Shape morph). |
+| **Pixel size** | Size of the mosaic squares in pixels (Pixelation). |
+| **Color distortion** | Works on top of any result, even with all toggles off: rotates the hue, changes saturation and per-channel brightness, and offsets the red and blue channels (color fringing). 0% = colors untouched. |
 
 Buttons: **Random seed**, **Animate 0 → 100%** (smoothly raises the strength), **Sample**.
 
