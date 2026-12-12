@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Искажатель картинок</title>
+<meta name="claude:search" content="Инструмент, который искажает загруженную картинку так, как это делают ранние нейросети: зеркальные и перевёрнутые буквы, двоящиеся и смещённые фрагменты, волнистые полосы, стёртые куски. Есть ползунки силы, размера фрагментов и зерна случайности. Похож на glitch-эффект или имитацию артефактов диффузионных моделей. English: image distorter that warps pictures, mangles letters and morphs shapes like early AI image models. Made by DimonTV33.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f5f2;--fg:#1d1d1b;--card:#fff;--line:#d8d6d0;--acc:#e0701a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171716;--fg:#ecebe6;--card:#222220;--line:#3a3a36;--acc:#f08a35;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#171716;--fg:#ecebe6;--card:#222220;--line:#3a3a36;--acc:#f08a35;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:980px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:0 0 12px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+label{display:grid;gap:4px;font-size:13px}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.row{display:flex;gap:8px;flex-wrap:wrap;grid-column:1/-1}
+button,.file{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
+.list{grid-column:1/-1;display:grid;gap:8px}
+.sw{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:15px}
+.sw input{position:absolute;opacity:0;pointer-events:none}
+.track{width:40px;height:22px;border-radius:11px;background:var(--line);position:relative;flex:none;transition:background .15s}
+.track::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}
+.sw input:checked+.track{background:var(--acc)}
+.sw input:checked+.track::after{transform:translateX(18px)}
+.sw input:focus-visible+.track{outline:2px solid var(--fg);outline-offset:2px}
+button.on{background:var(--acc);color:#fff}
+button.alt{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.file input{display:none}
+.stage{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;text-align:center}
+canvas{max-width:100%;height:auto;display:block;margin:0 auto}
+small{opacity:.65;display:block;margin-top:8px}
+
+.wrap{display:grid;gap:12px}
+.panel{grid-template-columns:1fr}
+.stage{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;margin-top:0;padding:6px}
+canvas{max-width:100%;max-height:42vh;width:auto;height:auto;touch-action:manipulation}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+input[type=range]{height:36px;margin:0}
+.sw{min-height:44px}
+button,.file{min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+.row button,.row .file{flex:1 1 140px}
+@media (max-width:699px){main{padding:8px 10px}h1{font-size:17px;margin:2px 0 8px}small{font-size:12px}}
+@media (min-width:900px){
+  .wrap{grid-template-columns:1fr 340px;align-items:start}
+  .stage{top:12px}
+  canvas{max-height:80vh}
+}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.lang{display:flex;gap:6px}
+.lang button{min-height:36px;padding:4px 12px}
+.foot{margin:18px 0 6px;text-align:center;font-size:13px;opacity:.7}
+.foot b{font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<header class="top"><h1 data-i="title">Искажатель картинок</h1><div class="lang"><button id="l_ru" class="on">RU</button><button id="l_en" class="alt">EN</button></div></header>
+<div class="wrap"><div class="stage"><canvas id="cv" width="900" height="420"></canvas>
+<small data-i="hint">Чтобы сохранить результат, нажмите на картинку правой кнопкой (на телефоне: долгое нажатие).</small><small id="dlmsg" aria-live="polite"></small></div>
+<div class="panel">
+  <label><span data-i="inten">Сила искажения</span>: <span id="vi">60</span>%<input id="inten" type="range" min="0" max="100" value="60"></label>
+  <label><span data-i="size">Размер волн / сдвигов</span>: <span id="vs">40</span>px<input id="size" type="range" min="10" max="120" value="40"></label>
+  <label><span data-i="ghost">Двоение / дуговой смаз</span>: <span id="vg">40</span>%<input id="ghost" type="range" min="0" max="100" value="40"></label>
+  <label><span data-i="seed">Зерно</span>: <span id="vseed">7</span><input id="seed" type="range" min="1" max="999" value="7"></label>
+  <div class="list" id="modes">
+    <label class="sw"><input type="checkbox" id="t_letters"><span class="track"></span><span data-i="t_letters">Нейро-буквы</span></label>
+    <label class="sw"><input type="checkbox" id="t_warp"><span class="track"></span><span data-i="t_warp">Плавное искажение</span></label>
+    <label class="sw"><input type="checkbox" id="t_morph" checked><span class="track"></span><span data-i="t_morph">Морф фигур</span></label>
+    <label class="sw"><input type="checkbox" id="t_pix"><span class="track"></span><span data-i="t_pix">Пикселизация</span></label>
+  </div>
+  <label><span data-i="th">Порог текста (режимы с буквами)</span>: <span id="vt">110</span><input id="th" type="range" min="40" max="200" value="110"></label>
+  <label><span data-i="col">Сдвиг цветов (морф)</span>: <span id="vc">50</span>%<input id="col" type="range" min="0" max="100" value="50"></label>
+  <label><span data-i="pix">Размер пикселей</span>: <span id="vpx">12</span>px<input id="pix" type="range" min="2" max="64" value="12"></label>
+  <label><span data-i="cdist">Искажение цвета</span>: <span id="vcd">0</span>%<input id="cdist" type="range" min="0" max="100" value="0"></label>
+  <div class="row">
+    <label class="file"><span data-i="file">Загрузить картинку</span><input id="file" type="file" accept="image/*"></label>
+    <button id="dl" data-i="dl" style="display:none">Скачать картинку</button>
+    <button class="alt" id="rnd" data-i="rnd">Случайное зерно</button>
+    <button class="alt" id="anim" data-i="anim">Анимация 0 → 100%</button>
+    <button class="alt" id="sample" data-i="sample">Пример</button>
+  </div>
+</div>
+</div>
+<footer class="foot"><span data-i="foot">Искажатель картинок</span> · <b>DimonTV33</b></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d');
+const src=document.createElement('canvas'),sx=src.getContext('2d',{willReadFrequently:true});
+
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+function makeNoise(seed){
+  const r=rng(seed),N=256,v=new Float32Array(N*N);
+  for(let i=0;i<v.length;i++)v[i]=r();
+  return (x,y)=>{
+    const xi=Math.floor(x),yi=Math.floor(y);let fx=x-xi,fy=y-yi;
+    fx=fx*fx*(3-2*fx);fy=fy*fy*(3-2*fy);
+    const x0=xi&255,x1=(xi+1)&255,y0=yi&255,y1=(yi+1)&255;
+    const a=v[y0*N+x0],b=v[y0*N+x1],c=v[y1*N+x0],d=v[y1*N+x1];
+    return a+(b-a)*fx+(c-a)*fy+(a-b-c+d)*fx*fy;
+  };
+}
+
+let ver=0,comps=null,compsKey='',S0=null;
+
+// режим 1: плавное искажение (поле смещения)
+function warp(seed,k,sc,S){
+  const W=src.width,H=src.height,out=new Uint8ClampedArray(W*H*4);
+  S=S||sx.getImageData(0,0,W,H).data;
+  const nz=makeNoise(seed),r=rng(seed*7+3);
+  const A=k*sc*1.1,f1=1/(sc*1.3),f2=1/(sc*.45);
+  const blobs=[],nb=Math.round(k*9);
+  for(let i=0;i<nb;i++)blobs.push({x:r()*W,y:r()*H,R:sc*(1.5+r()*2.5),a:(r()<.5?-1:1)*(1.5+r()*3)});
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    let dx=(nz(x*f1,y*f1)-.5)*2*A+(nz(x*f2+40,y*f2+9)-.5)*A*.6;
+    let dy=(nz(x*f1+99,y*f1+31)-.5)*2*A+(nz(x*f2+7,y*f2+60)-.5)*A*.6;
+    for(const b of blobs){
+      const ex=x-b.x,ey=y-b.y,d=Math.hypot(ex,ey);
+      if(d<b.R){const t=1-d/b.R,an=b.a*t*t,c=Math.cos(an),s=Math.sin(an);
+        dx+=ex*c-ey*s-ex;dy+=ex*s+ey*c-ey;}
+    }
+    let px=x+dx,py=y+dy;
+    px=px<0?0:px>W-1.001?W-1.001:px;py=py<0?0:py>H-1.001?H-1.001:py;
+    const x0=px|0,y0=py|0,fx=px-x0,fy=py-y0,i00=(y0*W+x0)*4,i10=i00+4,i01=i00+W*4,i11=i01+4,o=(y*W+x)*4;
+    for(let c=0;c<4;c++)out[o+c]=(S[i00+c]*(1-fx)+S[i10+c]*fx)*(1-fy)+(S[i01+c]*(1-fx)+S[i11+c]*fx)*fy;
+  }
+  return out;
+}
+
+// режим 2: «нейро-буквы» — каждый тёмный элемент (буква, знак) искажается отдельно, края остаются чёткими
+const lum=(S,i)=>.299*S[i]+.587*S[i+1]+.114*S[i+2];
+function findComps(th){
+  const W=src.width,H=src.height,S=sx.getImageData(0,0,W,H).data;
+  const dark=new Uint8Array(W*H);
+  for(let i=0;i<W*H;i++)dark[i]=(lum(S,i*4)<th&&S[i*4+3]>128)?1:0;
+  const seen=new Uint8Array(W*H),list=[],st=[];
+  for(let p=0;p<W*H;p++){
+    if(!dark[p]||seen[p])continue;
+    const px=[];let x0=W,x1=0,y0=H,y1=0;st.length=0;st.push(p);seen[p]=1;
+    while(st.length){
+      const q=st.pop();px.push(q);const x=q%W,y=(q/W)|0;
+      if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+        const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=W||ny>=H)continue;
+        const n=ny*W+nx;if(dark[n]&&!seen[n]){seen[n]=1;st.push(n)}
+      }
+    }
+    list.push({px,x0,x1,y0,y1,w:x1-x0+1,h:y1-y0+1});
+  }
+  const res=list.filter(c=>c.w>=3&&c.h>=3&&c.w<.6*W&&!(c.w*c.h>.03*W*H&&c.px.length/(c.w*c.h)<.3));
+  // растровая «вырезка» каждого элемента с мягкими краями
+  for(const c of res){
+    const cw=c.w+4,ch=c.h+4,al=new Uint8Array(cw*ch),cvs=document.createElement('canvas');
+    cvs.width=cw;cvs.height=ch;
+    const id=new ImageData(cw,ch);
+    const put=(x,y,a)=>{const o=(y-c.y0+2)*cw+(x-c.x0+2);if(o<0||o>=al.length)return;if(a>al[o])al[o]=a};
+    for(const q of c.px){
+      const x=q%W,y=(q/W)|0;put(x,y,255);
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+        const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=W||ny>=H)continue;
+        const l=lum(S,(ny*W+nx)*4);if(l<200)put(nx,ny,Math.min(254,(200-l)*2.5));
+      }
+    }
+    c.mask=[];
+    for(let oy=0;oy<ch;oy++)for(let ox=0;ox<cw;ox++){
+      const a=al[oy*cw+ox];if(!a)continue;
+      const gx=c.x0-2+ox,gy=c.y0-2+oy;if(gx<0||gy<0||gx>=W||gy>=H)continue;
+      const si=(gy*W+gx)*4,di=(oy*cw+ox)*4;
+      id.data[di]=S[si];id.data[di+1]=S[si+1];id.data[di+2]=S[si+2];id.data[di+3]=a;
+      c.mask.push(gy*W+gx);
+    }
+    cvs.getContext('2d').putImageData(id,0,0);c.cv=cvs;c.bw=cw;c.bh=ch;
+    // цвет фона вокруг элемента — самый светлый из точек по периметру
+    let best=null,bl=-1;
+    const pts=[[c.x0-3,c.y0-3],[c.x1+3,c.y0-3],[c.x0-3,c.y1+3],[c.x1+3,c.y1+3],[(c.x0+c.x1)>>1,c.y0-3],[(c.x0+c.x1)>>1,c.y1+3]];
+    for(const [qx,qy] of pts){
+      const xx=Math.max(0,Math.min(W-1,qx)),yy=Math.max(0,Math.min(H-1,qy)),i=(yy*W+xx)*4,l=lum(S,i);
+      if(l>bl){bl=l;best=[S[i],S[i+1],S[i+2]]}
+    }
+    c.bg=best;
+  }
+  return {list:res,S};
+}
+
+function renderLetters(k,g,j,seed,th){
+  const W=src.width,H=src.height,key=ver+':'+th;
+  if(compsKey!==key){const f=findComps(th);comps=f.list;S0=f.S;compsKey=key}
+  const r=rng(seed*13+5),plan=[];
+  for(const c of comps){ // параметры генерируются для всех, чтобы рисунок был стабильным при смене силы
+    plan.push({u0:r(),u:r(),rot:(r()-.5)*1.2,sx:.5+r()*1.2,sy:.6+r()*.9,ox:(r()-.5)*.6,oy:(r()-.5)*.5,
+      sw:Math.floor(r()*comps.length),swk:.8+r()*.4,fr:.3+r()*.5,side:Math.floor(r()*4),dup:r(),dox:(r()-.5)*1.3,doy:(r()-.5)*.8,ds:.8+r()*.4});
+  }
+  const data=new Uint8ClampedArray(S0);
+  const chosen=[];
+  comps.forEach((c,i)=>{if(plan[i].u0<k)chosen.push(i)});
+  for(const i of chosen){const c=comps[i];for(const q of c.mask){const o=q*4;data[o]=c.bg[0];data[o+1]=c.bg[1];data[o+2]=c.bg[2]}}
+  ctx.putImageData(new ImageData(data,W,H),0,0);
+  const draw=(bm,cx,cy,tw,th2,fx,fy,rot,clip)=>{
+    ctx.save();ctx.translate(cx,cy);ctx.rotate(rot);ctx.scale(fx,fy);
+    if(clip){ctx.beginPath();ctx.rect(clip[0]*tw-tw/2,clip[1]*th2-th2/2,clip[2]*tw,clip[3]*th2);ctx.clip()}
+    ctx.drawImage(bm.cv,-tw/2,-th2/2,tw,th2);ctx.restore();
+  };
+  for(const i of chosen){
+    const c=comps[i],p=plan[i],cx=c.x0+c.w/2+p.ox*c.w*j,cy=c.y0+c.h/2+p.oy*c.h*j;
+    let bm=c,tw=c.bw,th2=c.bh,fx=1,fy=1,rot=0,clip=null,u=p.u;
+    if(u<.16)fx=-1;
+    else if(u<.28)fy=-1;
+    else if(u<.38){fx=-1;fy=-1}
+    else if(u<.54){fx=1+(p.sx-1)*j;fy=1+(p.sy-1)*j}
+    else if(u<.70){bm=comps[p.sw];tw=bm.bw*(c.w/bm.w)*p.swk;th2=bm.bh*(c.h/bm.h)*(2-p.swk)}
+    else if(u<.78){continue}
+    else if(u<.88){clip=[[0,0,p.fr,1],[1-p.fr,0,p.fr,1],[0,0,1,p.fr],[0,1-p.fr,1,p.fr]][p.side]}
+    else rot=p.rot*j;
+    draw(bm,cx,cy,tw,th2,fx,fy,rot,clip);
+    if(p.dup<g)draw(bm,cx+p.dox*c.w*j,cy+p.doy*c.h*j,tw*p.ds,th2*p.ds,fx,fy,rot*.5,null);
+  }
+}
+
+// режим 3: «морф фигур» — сдвиг палитры, раздутые фигуры, жёсткие ступенчатые вставки, дуговые размазы
+function palette(S,K){
+  const n=S.length/4,step=Math.max(1,Math.floor(n/5000)),pts=[];
+  for(let i=0;i<n;i+=step)pts.push([S[i*4],S[i*4+1],S[i*4+2]]);
+  let cen=[];for(let i=0;i<K;i++)cen.push(pts[Math.floor(i*pts.length/K)].slice());
+  let cnt=new Array(K).fill(0);
+  for(let it=0;it<6;it++){
+    const sum=cen.map(()=>[0,0,0,0]);
+    for(const p of pts){
+      let b=0,bd=1e9;
+      for(let j=0;j<K;j++){const c=cen[j],d=(p[0]-c[0])**2+(p[1]-c[1])**2+(p[2]-c[2])**2;if(d<bd){bd=d;b=j}}
+      const q=sum[b];q[0]+=p[0];q[1]+=p[1];q[2]+=p[2];q[3]++;
+    }
+    cen=cen.map((c,j)=>sum[j][3]?[sum[j][0]/sum[j][3],sum[j][1]/sum[j][3],sum[j][2]/sum[j][3]]:c);
+    cnt=sum.map(q=>q[3]);
+  }
+  return cen.map((_,i)=>i).sort((a,b)=>cnt[b]-cnt[a]).map(i=>cen[i]);
+}
+
+function morph(seed,k,sc,sm,col,S0){
+  const W=src.width,H=src.height,S=S0||sx.getImageData(0,0,W,H).data,out=new Uint8ClampedArray(W*H*4);
+  const r=rng(seed*11+1),nz=makeNoise(seed+3),pal=palette(S,5),bg=pal[0];
+  const np=pal.map(c=>{
+    const g=.3*c[0]+.59*c[1]+.11*c[2],t=r()<.4?col*.8:0,j=col*160;
+    return c.map(v=>Math.max(0,Math.min(255,(v+(r()-.5)*j)*(1-t)+g*.85*t)));
+  });
+  const tx=(r()-.5)*.16*W*k,ty=(r()-.5)*.08*H*k;
+  const sw=[],nb=2+Math.round(k*4);
+  for(let i=0;i<nb;i++)sw.push({x:r()*W,y:r()*H,R:sc*(3+r()*5),s:(r()-.3)*1.1,ox:(r()-.5)*sc*5,oy:(r()-.5)*sc*5,hard:r()<.4});
+  const rc=[],nr=Math.round(k*3);
+  for(let i=0;i<nr;i++){
+    const w=W*(.15+r()*.4),h=H*(.08+r()*.3);
+    rc.push({x:r()*(W-w),y:r()*(H-h),w,h,ox:(r()-.5)*sc*4,oy:(r()-.5)*sc*3,q:r()<.6?Math.max(4,Math.round(sc*(.2+r()*.5))):0});
+  }
+  const sms=[],ns=Math.round(sm*k*5);
+  for(let i=0;i<ns;i++)sms.push({x:r()*W,y:r()*H,R:sc*(3+r()*4),th:(.5+r()*1.1)*(r()<.5?-1:1)});
+  const fa=k*sc*.5,fq=1/(sc*3);
+  const cx=v=>v<0?0:v>W-1.001?W-1.001:v,cy=v=>v<0?0:v>H-1.001?H-1.001:v;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    let px=x+tx+(nz(x*fq,y*fq)-.5)*2*fa,py=y+ty+(nz(x*fq+70,y*fq+20)-.5)*2*fa;
+    for(const b of sw){
+      const ex=px-b.x,ey=py-b.y,d=Math.hypot(ex,ey);
+      if(d<b.R){const t=d/b.R,f=1-b.s*(1-t)*(1-t),w=b.hard?.6:(1-t)*(1-t);px=b.x+ex*f+b.ox*w;py=b.y+ey*f+b.oy*w}
+    }
+    for(const q of rc)if(x>=q.x&&x<q.x+q.w&&y>=q.y&&y<q.y+q.h){
+      px+=q.ox;py+=q.oy;if(q.q){px=Math.floor(px/q.q)*q.q;py=Math.floor(py/q.q)*q.q}
+    }
+    let R0,G0,B0,done=false;
+    for(const b of sms){
+      const ex=px-b.x,ey=py-b.y;
+      if(ex*ex+ey*ey<b.R*b.R){
+        let best=-1,bi=0;
+        for(let j=0;j<14;j++){
+          const an=b.th*j/13,c=Math.cos(an),s=Math.sin(an);
+          const ii=((cy(Math.round(b.y+ex*s+ey*c))|0)*W+(cx(Math.round(b.x+ex*c-ey*s))|0))*4;
+          const d=(S[ii]-bg[0])**2+(S[ii+1]-bg[1])**2+(S[ii+2]-bg[2])**2;
+          if(d>best){best=d;bi=ii}
+        }
+        R0=S[bi];G0=S[bi+1];B0=S[bi+2];done=true;break;
+      }
+    }
+    if(!done){
+      const ax=cx(px),ay=cy(py),x0=Math.min(W-2,ax|0),y0=Math.min(H-2,ay|0),fx=ax-x0,fy=ay-y0,i=(y0*W+x0)*4,j=i+W*4;
+      const m=c=>(S[i+c]*(1-fx)+S[i+4+c]*fx)*(1-fy)+(S[j+c]*(1-fx)+S[j+4+c]*fx)*fy;
+      R0=m(0);G0=m(1);B0=m(2);
+    }
+    let bj=0,bd=1e9;
+    for(let j=0;j<pal.length;j++){const c=pal[j],d=(R0-c[0])**2+(G0-c[1])**2+(B0-c[2])**2;if(d<bd){bd=d;bj=j}}
+    const o=(y*W+x)*4;
+    out[o]=R0+np[bj][0]-pal[bj][0];out[o+1]=G0+np[bj][1]-pal[bj][1];out[o+2]=B0+np[bj][2]-pal[bj][2];out[o+3]=255;
+  }
+  return out;
+}
+
+// искажение цвета: поворот оттенка, сдвиг каналов в пространстве, разный gain/offset на канал, насыщенность
+function colorDistort(S,W,H,c,seed){
+  const r=rng(seed*5+9),out=new Uint8ClampedArray(S.length);
+  const h=(r()-.5)*2*Math.PI*.66*c,cs=Math.cos(h),sn=Math.sin(h);
+  const m=[.213+cs*.787-sn*.213,.715-cs*.715-sn*.715,.072-cs*.072+sn*.928,
+           .213-cs*.213+sn*.143,.715+cs*.285+sn*.140,.072-cs*.072-sn*.283,
+           .213-cs*.213-sn*.787,.715-cs*.715+sn*.715,.072+cs*.928+sn*.072];
+  const gain=[0,1,2].map(()=>1+(r()-.5)*.6*c),off=[0,1,2].map(()=>(r()-.5)*70*c),sat=1+(r()-.5)*1.2*c;
+  const sh=Math.round((r()-.5)*2*c*W*.02),sv=Math.round((r()-.5)*2*c*H*.01);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const o=(y*W+x)*4;
+    // красный и синий каналы берутся из смещённых точек (хроматическая аберрация)
+    const xr=Math.min(W-1,Math.max(0,x+sh)),yr=Math.min(H-1,Math.max(0,y+sv)),xb=Math.min(W-1,Math.max(0,x-sh)),yb=Math.min(H-1,Math.max(0,y-sv));
+    const R=S[(yr*W+xr)*4],G=S[o+1],B=S[(yb*W+xb)*4+2];
+    let a=m[0]*R+m[1]*G+m[2]*B,b=m[3]*R+m[4]*G+m[5]*B,d=m[6]*R+m[7]*G+m[8]*B;
+    const l=.3*a+.59*b+.11*d;
+    a=l+(a-l)*sat;b=l+(b-l)*sat;d=l+(d-l)*sat;
+    out[o]=a*gain[0]+off[0];out[o+1]=b*gain[1]+off[1];out[o+2]=d*gain[2]+off[2];out[o+3]=S[o+3];
+  }
+  return out;
+}
+
+function pixelate(S,W,H,b){
+  const out=new Uint8ClampedArray(S.length);
+  for(let by=0;by<H;by+=b)for(let bx=0;bx<W;bx+=b){
+    const x1=Math.min(W,bx+b),y1=Math.min(H,by+b);let r=0,g=0,bl=0,a=0,n=0;
+    for(let y=by;y<y1;y++)for(let x=bx;x<x1;x++){const o=(y*W+x)*4;r+=S[o];g+=S[o+1];bl+=S[o+2];a+=S[o+3];n++}
+    r/=n;g/=n;bl/=n;a/=n;
+    for(let y=by;y<y1;y++)for(let x=bx;x<x1;x++){const o=(y*W+x)*4;out[o]=r;out[o+1]=g;out[o+2]=bl;out[o+3]=a}
+  }
+  return out;
+}
+
+function render(){
+  const W=src.width,H=src.height;
+  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+  const k=+$('inten').value/100,g=+$('ghost').value/100,szv=+$('size').value,sc=Math.max(W,H)/1000*szv,seed=+$('seed').value;
+  const on=t=>$('t_'+t).checked;
+  let cur=null; // null = исходная картинка; дальше каждый включённый искажатель берёт результат предыдущего
+  if(on('letters')){
+    renderLetters(Math.min(1,k*1.15),g*.6,szv/40,seed,+$('th').value);
+    cur=ctx.getImageData(0,0,W,H).data;
+  }
+  if(on('warp')){
+    const A=warp(seed,k,sc,cur);
+    if(g>0){
+      const B=warp(seed+1000,k*1.1,sc*.8,cur);
+      for(let i=0;i<A.length;i+=4)for(let c=0;c<3;c++){const m=Math.min(A[i+c],B[i+c]);A[i+c]=A[i+c]*(1-g)+m*g}
+    }
+    cur=A;
+  }
+  if(on('morph'))cur=morph(seed,k,sc,g,+$('col').value/100,cur);
+  if(on('pix'))cur=pixelate(cur||sx.getImageData(0,0,W,H).data,W,H,+$('pix').value);
+  const cd=+$('cdist').value/100;
+  if(cd>0)cur=colorDistort(cur||sx.getImageData(0,0,W,H).data,W,H,cd,seed);
+  if(cur){const img=ctx.createImageData(W,H);img.data.set(cur);ctx.putImageData(img,0,0)}
+  else ctx.drawImage(src,0,0);
+  $('vi').textContent=$('inten').value;$('vs').textContent=szv;$('vseed').textContent=seed;$('vg').textContent=$('ghost').value;$('vt').textContent=$('th').value;$('vc').textContent=$('col').value;$('vcd').textContent=$('cdist').value;$('vpx').textContent=$('pix').value;
+}
+
+function setImage(img){
+  const L=innerWidth<700?560:800,s=Math.min(1,L/img.width,L*.875/img.height);
+  src.width=Math.round(img.width*s);src.height=Math.round(img.height*s);
+  ver++;sx.drawImage(img,0,0,src.width,src.height);render();
+}
+
+function makeSample(){
+  src.width=900;src.height=340;const c=sx;
+  ver++;c.fillStyle='#fff';c.fillRect(0,0,900,340);
+  c.strokeStyle='#222';c.lineWidth=2;c.strokeRect(10,10,880,320);
+  c.fillStyle='#ffd800';c.fillRect(300,25,575,290);
+  c.beginPath();c.moveTo(165,30);c.lineTo(290,300);c.lineTo(40,300);c.closePath();
+  c.fillStyle='#ffd800';c.fill();c.lineWidth=16;c.lineJoin='round';c.strokeStyle='#1a1a1a';c.stroke();
+  c.fillStyle='#1a1a1a';c.fillRect(155,110,22,100);c.beginPath();c.arc(166,245,13,0,7);c.fill();
+  c.textAlign='center';c.font='bold 100px Arial, sans-serif';c.fillText('Caution',587,155);
+  c.font='bold 70px Arial, sans-serif';c.fillText('Do not climb',587,250);
+  render();
+}
+
+let pend=false;const sched=()=>{if(pend)return;pend=true;requestAnimationFrame(()=>{pend=false;render()})};
+['inten','size','seed','ghost','th','col','cdist','pix'].forEach(id=>$(id).addEventListener('input',sched));
+$('rnd').onclick=()=>{$('seed').value=1+Math.floor(Math.random()*999);render()};
+$('sample').onclick=makeSample;
+$('file').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const img=new Image(),u=URL.createObjectURL(f);
+  img.onload=()=>{setImage(img);URL.revokeObjectURL(u)};img.src=u;
+};
+$('anim').onclick=()=>{
+  let p=0;const t=setInterval(()=>{p+=2;$('inten').value=p;render();if(p>=100)clearInterval(t)},30);
+};
+document.querySelectorAll('#modes input').forEach(i=>i.onchange=render);
+const I18N={
+ru:{title:'Искажатель картинок',hint:'Чтобы сохранить результат, нажмите на картинку правой кнопкой (на телефоне: долгое нажатие).',inten:'Сила искажения',size:'Размер волн / сдвигов',ghost:'Двоение / дуговой смаз',seed:'Зерно',th:'Порог текста (режимы с буквами)',col:'Сдвиг цветов (морф)',t_letters:'Нейро-буквы',t_warp:'Плавное искажение',t_morph:'Морф фигур',t_pix:'Пикселизация',pix:'Размер пикселей',file:'Загрузить картинку',rnd:'Случайное зерно',anim:'Анимация 0 → 100%',sample:'Пример',cdist:'Искажение цвета',foot:'Искажатель картинок',dl:'Скачать картинку',dl_na:'Здесь сохранение недоступно: откройте страницу в браузере или на компьютере.',dl_err:'Не удалось сохранить, попробуйте ещё раз.'},
+en:{title:'Image Distorter',hint:'To save the result, right-click the image (on a phone: long-press it).',inten:'Distortion strength',size:'Wave / shift size',ghost:'Ghosting / arc smear',seed:'Seed',th:'Text threshold (letters mode)',col:'Color shift (morph)',t_letters:'Neural letters',t_warp:'Smooth warp',t_morph:'Shape morph',t_pix:'Pixelation',pix:'Pixel size',file:'Upload image',rnd:'Random seed',anim:'Animate 0 → 100%',sample:'Sample',cdist:'Color distortion',foot:'Image Distorter',dl:'Download image',dl_na:'Saving is not available here: open the page in a browser or on a computer.',dl_err:'Could not save the file, please try again.'}
+};
+let lang=/^ru|^uk|^be|^kk/i.test(navigator.language||'')?'ru':'en';
+try{const v=localStorage.getItem('lang');if(v==='ru'||v==='en')lang=v}catch(e){}
+function applyLang(){
+  document.documentElement.lang=lang;
+  document.querySelectorAll('[data-i]').forEach(e=>{e.textContent=I18N[lang][e.dataset.i]});
+  document.title=I18N[lang].title;
+  $('l_ru').className=lang==='ru'?'on':'alt';$('l_en').className=lang==='en'?'on':'alt';
+}
+['ru','en'].forEach(l=>$('l_'+l).onclick=()=>{lang=l;try{localStorage.setItem('lang',l)}catch(e){}applyLang()});
+applyLang();
+let dlApi=null;
+(async()=>{try{dlApi=await claude.use('downloads')}catch(e){}if(dlApi)$('dl').style.display=''})();
+$('dl').onclick=()=>{
+  const msg=t=>{$('dlmsg').textContent=t};msg('');
+  cv.toBlob(async b=>{
+    if(!b||!dlApi)return;
+    try{await dlApi.save({filename:'distorted-'+$('seed').value+'.png',data:b})}
+    catch(e){
+      const c=e&&e.code;if(c==='declined')return;
+      msg(c==='host_unavailable'||c==='unavailable'?I18N[lang].dl_na:I18N[lang].dl_err);
+    }
+  },'image/png');
+};
+makeSample();
+</script>
+</body>
+</html>
